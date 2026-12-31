@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request makes the older run useless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: {version: "0.14.0", python-version: "3.13"}
+      - run: make check
+      - name: Build the dashboard
+        run: npm --prefix dashboard ci && npm --prefix dashboard run build
+      - run: bash scripts/ci-tools.sh helm
+      - name: Helm lint
+        run: |
+          helm lint --strict deploy/app
+          helm lint --strict deploy/autopilot --set-string cloudIP=192.0.2.1
+          helm lint --strict deploy/monitoring --set prometheus=prometheus:x --set grafana=grafana:x
+
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: bash scripts/ci-tools.sh trivy
+      - run: bash scripts/images.sh
+
+  kill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: {version: "0.14.0", python-version: "3.13"}
+      - run: bash scripts/ci-tools.sh k3d k6 helm
+      - run: make up
+      - name: Kill one server, and allow no failed request
+        run: bash scripts/kill-check.sh
+      - name: What happened
+        if: failure()
+        run: |
+          export KUBECONFIG=.ninelives/kubeconfig
+          kubectl get nodes,pods -A -o wide || true
+          kubectl -n ninelives logs autopilot-0 --tail 100 || true
+          tail -50 .ninelives/fakecloud.log || true
+
+  # Only a version tag gets here, and only when everything above has passed.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, images, kill]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: The tag must be the version in pyproject.toml
+        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+      - run: bash scripts/ci-tools.sh trivy
+      - run: bash scripts/images.sh
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          for name in ninelives-app ninelives-autopilot; do
+            image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$name:${GITHUB_REF_NAME#v}"
+            docker tag "$name:ci" "$image"
+            docker push "$image"
+          done
