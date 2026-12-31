@@ -1,0 +1,4 @@
+apiVersion: v2
+name: app
+description: The small web app that must stay online
+version: 0.0.0

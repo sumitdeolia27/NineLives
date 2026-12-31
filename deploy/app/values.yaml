@@ -1,0 +1,4 @@
+image: ninelives-registry:5000/app:dev
+replicas: 8
+# At most this many pods may be down at once.
+maxUnavailable: 2
