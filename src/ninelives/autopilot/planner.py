@@ -179,7 +179,7 @@ def _empty(state: State, now: float, settings: Settings) -> list[Action]:
                     # Only 0 removes it at once.
                     actions.append(ForcePod(pod.name, 0))
             elif pod.stopping_grace is None:
-                actions.append(EvictPod(pod.name))
+                actions.append(ForcePod(pod.name, 30))
     return actions
 
 
