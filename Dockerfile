@@ -1,5 +1,7 @@
 # The autopilot.
 FROM python:3.13-slim
+# Nothing here uses pip, and the libraries inside it have known holes.
+RUN pip uninstall --yes --root-user-action ignore pip
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 WORKDIR /srv
 COPY pyproject.toml uv.lock README.md LICENSE ./
