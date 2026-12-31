@@ -38,9 +38,6 @@ spec:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 2
             timeoutSeconds: 2
-          lifecycle:
-            # Traefik needs a moment to stop sending requests to a pod that is leaving.
-            preStop: {sleep: {seconds: 5}}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {memory: 128Mi}
