@@ -1,0 +1,8 @@
+image: ninelives-registry:5000/autopilot:dev
+appNamespace: default
+# 0 switches the autopilot off.
+replicas: 1
+# The address of the laptop, as seen from the cluster. 'make up' fills this in.
+cloudIP: ""
+# The contents of ninelives.toml. 'make up' fills this in.
+settings: ""

@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autopilot
+data:
+  ninelives.toml: {{ required "settings is needed" .Values.settings | quote }}
+---
+# A StatefulSet starts a new pod only after the old one is gone, so there are never two
+# autopilots that could both order a server.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: autopilot
+spec:
+  serviceName: autopilot
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {app: autopilot}
+  template:
+    metadata:
+      labels: {app: autopilot}
+      annotations:
+        settings: {{ .Values.settings | sha256sum }}
+    spec:
+      serviceAccountName: autopilot
+      nodeSelector: {pool: on-demand}
+      terminationGracePeriodSeconds: 10
+      # No DNS lookup: the DNS server may sit on the very server that is dying.
+      hostAliases:
+        - ip: {{ required "cloudIP is needed" .Values.cloudIP | quote }}
+          hostnames: [cloud.local]
+      containers:
+        - name: autopilot
+          image: {{ .Values.image }}
+          env:
+            - {name: APP_NAMESPACE, value: {{ .Values.appNamespace }}}
+            - {name: NINELIVES_CLOUD_URL, value: "http://cloud.local:8090"}
+            - {name: NINELIVES_TOKEN_FILE, value: /etc/ninelives-token/token}
+            - {name: NINELIVES_DB, value: /var/lib/ninelives/ninelives.db}
+            - {name: NINELIVES_SETTINGS_FILE, value: /etc/ninelives/ninelives.toml}
+          ports: [{name: metrics, containerPort: 9000}]
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/ninelives}
+            - {name: settings, mountPath: /etc/ninelives, readOnly: true}
+            - {name: token, mountPath: /etc/ninelives-token, readOnly: true}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 192Mi}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: settings
+          configMap: {name: autopilot}
+        - name: token
+          secret: {secretName: cloud-token}
+  # The records survive a restart. They live on the On-Demand server.
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 100Mi}}
+---
+# Prometheus finds the metrics here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: autopilot
+spec:
+  clusterIP: None
+  selector: {app: autopilot}
+  ports: [{name: metrics, port: 9000}]
