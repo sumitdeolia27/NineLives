@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 2s
+scrape_configs:
+  # The failures are not scraped: k6 sends its own count.
+  - job_name: autopilot
+    static_configs:
+      - targets: ["autopilot:9000"]

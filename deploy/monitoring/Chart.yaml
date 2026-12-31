@@ -1,0 +1,4 @@
+apiVersion: v2
+name: monitoring
+description: Prometheus and one Grafana board
+version: 0.1.0

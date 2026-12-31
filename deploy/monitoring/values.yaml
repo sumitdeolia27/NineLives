@@ -1,0 +1,4 @@
+registry: ninelives-registry:5000
+# 'make up' fills these in.
+prometheus: ""
+grafana: ""

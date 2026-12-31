@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana
+data:
+  board.json: {{ .Files.Get "board.json" | quote }}
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - {name: Prometheus, uid: prometheus, type: prometheus, url: "http://prometheus:9090",
+         isDefault: true, jsonData: {timeInterval: 2s}}
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - {name: ninelives, type: file, options: {path: /etc/grafana/boards}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+spec:
+  selector:
+    matchLabels: {app: grafana}
+  template:
+    metadata:
+      labels: {app: grafana}
+    spec:
+      nodeSelector: {pool: on-demand}
+      automountServiceAccountToken: false
+      containers:
+        - name: grafana
+          image: {{ .Values.registry }}/{{ required "grafana is needed" .Values.grafana }}
+          env:
+            # Everybody on this laptop may look, and nobody may log in or change anything.
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_AUTH_BASIC_ENABLED, value: "false"}
+            - {name: GF_AUTH_DISABLE_LOGIN_FORM, value: "true"}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/boards/board.json}
+            - {name: GF_DASHBOARDS_MIN_REFRESH_INTERVAL, value: 2s}
+            # No calls to the outside.
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false"}
+            - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+          readinessProbe:
+            httpGet: {path: /api/health, port: 3000}
+          volumeMounts:
+            - {name: config, mountPath: /etc/grafana/boards/board.json, subPath: board.json}
+            - name: config
+              mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
+              subPath: datasources.yaml
+            - name: config
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
+              subPath: dashboards.yaml
+            - {name: data, mountPath: /var/lib/grafana}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {memory: 768Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 472
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      securityContext: {fsGroup: 472}
+      volumes:
+        - name: config
+          configMap: {name: grafana}
+        - name: data
+          emptyDir: {}
+---
+# 'make up' publishes port 30300 as 127.0.0.1:3000.
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  type: NodePort
+  selector: {app: grafana}
+  ports: [{port: 3000, nodePort: 30300}]
