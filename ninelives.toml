@@ -1,0 +1,12 @@
+# Spot servers to keep.
+spot_servers = 3
+# On-Demand servers that always run.
+on_demand_floor = 1
+# Warning time in the fake cloud, in seconds. AWS gives 120.
+notice_seconds = 120
+# Stop being polite this many seconds before a server dies.
+force_before_seconds = 10
+# Wait this long for Spot before falling back to On-Demand.
+spot_wait_seconds = 10
+# Spot must be back this long before returning to it.
+spot_return_seconds = 300
