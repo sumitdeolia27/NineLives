@@ -1,0 +1,10 @@
+# Keep the front door on the On-Demand server, so killing a Spot server never kills it.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    nodeSelector:
+      pool: on-demand
