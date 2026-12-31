@@ -4,7 +4,7 @@
 
 NineLives keeps a web app online while the cheap AWS Spot servers under it are taken away.
 
-> **Status: Phases 0 to 5 of 9 are done.** The local cluster, the app, steady traffic, the fake cloud and the autopilot work, and so do the dashboard with its kill button, Prometheus and Grafana. CI on GitHub Actions is being set up. The 100-kill experiment and the AWS lab do not exist yet. Everything marked "planned" does not work. See the [roadmap](#roadmap).
+> **Status: Phases 0 to 6 of 9 are done.** The local cluster, the app, steady traffic, the fake cloud and the autopilot work, and so do the dashboard with its kill button, Prometheus and Grafana. Nothing reaches `main` until the checks on GitHub Actions pass. The 100-kill experiment is written but has not run yet, and the AWS lab does not exist. Everything marked "planned" does not work. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -91,6 +91,7 @@ The same autopilot code runs on the laptop and on AWS. Only the cloud behind it 
 | `uv run ninelives kill <server> [--no-notice]` | Take one Spot server away, after a notice or at once | A running cluster |
 | `uv run ninelives autopilot on` / `off` | Switch the autopilot. Off, a server is replaced only after it has died | A running cluster |
 | `uv run ninelives market --spot off` / `on` | Pretend that Spot has run out, or is back | A running cluster |
+| `uv run ninelives experiment --runs 50` | Run [the experiment](#the-experiment) for about 6 hours, then write `docs/results.md` | k6 and a running cluster |
 | `make baseline` | Measure one kill without the autopilot, then write `docs/baseline.md` | k6 and a fresh `make up` |
 | `bash scripts/kill-check.sh` | Kill one server with the autopilot on, and fail if a single request fails | k6 and a running cluster |
 | `make down` | Stop the fake cloud and delete the cluster | k3d, uv, make |
@@ -120,7 +121,6 @@ A tag such as `v1.0.0` runs the same jobs, then publishes both images to `ghcr.i
 
 | Command | What it does |
 | --- | --- |
-| `ninelives experiment --runs 50` | Run the experiment |
 | `make aws-up` / `aws-status` / `aws-down` | Manage the AWS lab |
 
 ## Settings
@@ -143,7 +143,10 @@ The same kill is run 50 times with the autopilot off and 50 times with it on, in
 - Each kill gives 30 seconds of notice, which is harder than the two minutes AWS gives.
 - Automatic retries are off in both groups.
 - Every run is published, including the bad ones.
-- Another 20 kills with no notice at all are reported in their own table.
+- Another 20 kills with no notice at all, with the autopilot on, are reported in their own table.
+- A run does not count if requests failed before the kill, or if k6 could not send them all. It is still published, and then repeated.
+
+`--seed` fixes the order and which server dies (default 2027). Stop it with Ctrl+C at any time: the same command goes on where it stopped. Leave the cluster alone while it runs, and keep the laptop awake.
 
 ## Expected savings
 
@@ -186,7 +189,7 @@ A tool with a kill button must only be able to kill its own lab.
 - [x] **Phase 3:** autopilot that empties and replaces a server
 - [x] **Phase 4:** On-Demand fallback, return to Spot, savings
 - [x] **Phase 5:** dashboard, kill button and Grafana (first full demo)
-- [ ] **Phase 6:** CI/CD on GitHub Actions
+- [x] **Phase 6:** CI/CD on GitHub Actions
 - [ ] **Phase 7:** 100-kill experiment and results
 - [ ] **Phase 8:** real Spot interruptions on AWS
 - [ ] **Phase 9:** final README, runbook, version 1.0.0

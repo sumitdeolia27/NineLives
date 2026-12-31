@@ -8,6 +8,7 @@ import time
 from ninelives.clouds import CloudError
 from ninelives.clouds.local import LocalCloud
 from ninelives.config import STATE_DIR
+from ninelives.experiment.lab import run_experiment
 
 
 def kill(cloud: LocalCloud, server: str, notice: bool) -> str:
@@ -50,6 +51,10 @@ def main() -> None:
     autopilot_parser.add_argument("switch", choices=["on", "off"])
     market_parser = commands.add_parser("market", help="pretend that Spot has run out, or is back")
     market_parser.add_argument("--spot", choices=["on", "off"], required=True)
+    experiment_parser = commands.add_parser("experiment", help="measure many kills, for hours")
+    experiment_parser.add_argument("--runs", type=int, default=50, help="with, and as many without")
+    experiment_parser.add_argument("--sudden", type=int, default=20, help="kills without a notice")
+    experiment_parser.add_argument("--seed", type=int, default=2027, help="fixes the order")
     args = parser.parse_args()
     try:
         cloud = LocalCloud.connect()
@@ -58,6 +63,8 @@ def main() -> None:
         elif args.command == "market":
             cloud.set_spot(args.spot == "on")
             print(f"Spot is {args.spot}.")
+        elif args.command == "experiment":
+            run_experiment(cloud, switch_autopilot, args.runs, args.sudden, args.seed)
         else:
             print(switch_autopilot(cloud, on=args.switch == "on"))
     except CloudError as error:

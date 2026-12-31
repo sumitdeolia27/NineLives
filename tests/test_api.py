@@ -71,3 +71,9 @@ def test_kill_command_says_what_happened(cloud: LocalCloud) -> None:
     assert "dies in 120 seconds" in cli.kill(cloud, "spot-0", notice=True)
     assert "without a notice" in cli.kill(cloud, "spot-1", notice=False)
     assert cloud.kills() == 2
+
+
+def test_a_kill_can_bring_its_own_notice_time(cloud: LocalCloud) -> None:
+    short, normal = cloud.kill("spot-0", notice_seconds=30), cloud.kill("spot-1")
+    assert short is not None and short.deadline - short.sent_at == 30
+    assert normal is not None and normal.deadline - normal.sent_at == 120
