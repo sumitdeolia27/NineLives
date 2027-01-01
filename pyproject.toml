@@ -1,12 +1,13 @@
 [project]
 name = "ninelives"
-version = "0.0.0"
+version = "1.0.0"
 description = "Keeps a web app online while the Spot servers under it are taken away."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
+    "boto3>=1.45",
     "fastapi>=0.170.8",
     "httpx2>=2.18.4",
     "prometheus-client>=0.27.0",
@@ -40,6 +41,10 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 strict = true
 files = ["src", "app", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["boto3.*", "botocore.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

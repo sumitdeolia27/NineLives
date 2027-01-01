@@ -8,6 +8,7 @@ import time
 from ninelives.clouds import CloudError
 from ninelives.clouds.local import LocalCloud
 from ninelives.config import STATE_DIR
+from ninelives.experiment.aws_lab import run_aws_experiment
 from ninelives.experiment.lab import run_experiment
 
 
@@ -55,8 +56,13 @@ def main() -> None:
     experiment_parser.add_argument("--runs", type=int, default=50, help="with, and as many without")
     experiment_parser.add_argument("--sudden", type=int, default=20, help="kills without a notice")
     experiment_parser.add_argument("--seed", type=int, default=2027, help="fixes the order")
+    aws_parser = commands.add_parser("aws-experiment", help="real Spot interruptions, costs money")
+    aws_parser.add_argument("--runs", type=int, default=5, help="about $0.20 each")
     args = parser.parse_args()
     try:
+        if args.command == "aws-experiment":
+            run_aws_experiment(args.runs)
+            return
         cloud = LocalCloud.connect()
         if args.command == "kill":
             print(kill(cloud, args.server, notice=not args.no_notice))

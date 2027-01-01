@@ -6,3 +6,5 @@ replicas: 1
 cloudIP: ""
 # The contents of ninelives.toml. 'make up' fills this in.
 settings: ""
+# Filled in by 'make aws-up'. With a queue, the autopilot uses AWS and not the fake cloud.
+aws: {queue: "", template: "", region: ""}

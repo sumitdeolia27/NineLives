@@ -26,12 +26,17 @@ jobs:
       - run: make check
       - name: Build the dashboard
         run: npm --prefix dashboard ci && npm --prefix dashboard run build
-      - run: bash scripts/ci-tools.sh helm
+      - run: bash scripts/ci-tools.sh helm terraform
       - name: Helm lint
         run: |
           helm lint --strict deploy/app
           helm lint --strict deploy/autopilot --set-string cloudIP=192.0.2.1
           helm lint --strict deploy/monitoring --set prometheus=prometheus:x --set grafana=grafana:x
+      - name: Check the AWS lab's Terraform, without AWS
+        run: |
+          terraform -chdir=infra fmt -check
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
 
   images:
     runs-on: ubuntu-24.04

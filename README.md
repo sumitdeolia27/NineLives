@@ -4,7 +4,19 @@
 
 NineLives keeps a web app online while the cheap AWS Spot servers under it are taken away.
 
-> **Status: Phases 0 to 7 of 9 are done.** The local cluster, the app, steady traffic, the fake cloud and the autopilot work, and so do the dashboard with its kill button, Prometheus and Grafana. Nothing reaches `main` until the checks on GitHub Actions pass. The 100-kill experiment has run, with [results](#results). The AWS lab does not exist yet. Everything marked "planned" does not work. See the [roadmap](#roadmap).
+![The dashboard while a Spot server is killed: the app moves to other servers and no request fails](docs/demo.gif)
+
+*One real kill on a laptop. The two-minute wait is sped up.*
+
+```sh
+make up      # create the local cluster and everything in it
+make demo    # start traffic and open the dashboard; Ctrl+C stops both
+make down    # delete it all
+```
+
+It costs ₹0 and needs no AWS account. First install [what it needs](#quick-start).
+
+> **Status: version 1.0.0 is complete on a laptop.** The AWS lab is written but has **never run on real AWS**, because the account used for this project may not order Spot servers. See the [limits](#limits) and the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -33,15 +45,30 @@ Without any notice, the autopilot cannot save every request. In 20 such kills, e
 
 ## Quick start
 
-The laptop demo costs ₹0 and needs no AWS account. It simulates servers with [k3d](https://k3d.io) nodes, so you need Docker, k3d, kubectl, Helm, k6, uv, Node and make. The first run downloads container images: Prometheus and Grafana alone take about 2.4 GB of disk space.
+The demo simulates servers with [k3d](https://k3d.io) nodes. Install these first:
 
-```sh
-make up      # create the local cluster and everything in it
-make demo    # start traffic and open the dashboard; Ctrl+C stops both
-make down    # delete it all
+[Git](https://git-scm.com/downloads), [Docker](https://docs.docker.com/get-started/get-docker/), [k3d](https://k3d.io/stable/#installation), [kubectl](https://kubernetes.io/docs/tasks/tools/), [Helm](https://helm.sh/docs/intro/install/), [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node](https://nodejs.org/en/download) and make.
+
+On Windows, one PowerShell command installs them all. Restart the computer afterwards, and run everything else in Git Bash:
+
+```powershell
+winget install Git.Git Docker.DockerDesktop k3d.k3d Kubernetes.kubectl Helm.Helm GrafanaLabs.k6 astral-sh.uv OpenJS.NodeJS.LTS ezwinports.make
 ```
 
-In the dashboard, press the kill button on a Spot server and watch the count of failed requests. Then switch the autopilot off or on and try again.
+Start Docker, then:
+
+```sh
+git clone https://github.com/sumitdeolia27/NineLives.git
+cd NineLives
+make up
+make demo
+```
+
+The first `make up` downloads container images, so it takes a while: Prometheus and Grafana alone take about 2.4 GB of disk space. It ends with `Ready`.
+
+`make demo` opens <http://127.0.0.1:8070/>. On the Servers page, press the kill button on a Spot server and watch the count of failed requests. Then switch the autopilot off on the Overview page and try again.
+
+When you are done, press Ctrl+C and run `make down`. If something goes wrong, see the [runbook](docs/runbook.md).
 
 ## How it works
 
@@ -98,6 +125,9 @@ The same autopilot code runs on the laptop and on AWS. Only the cloud behind it 
 | `uv run ninelives experiment --runs 50` | Run [the experiment](#the-experiment) for about 6 hours, then write `docs/results.md` | k6 and a running cluster |
 | `make baseline` | Measure one kill without the autopilot, then write `docs/baseline.md` | k6 and a fresh `make up` |
 | `bash scripts/kill-check.sh` | Kill one server with the autopilot on, and fail if a single request fails | k6 and a running cluster |
+| `make aws-up` / `aws-status` / `aws-down` | Create, list and delete [the AWS lab](#aws-lab-never-run) | Terraform, the AWS CLI after `aws login`, and money |
+| `uv run ninelives aws-experiment --runs 5` | Send 5 real Spot interruptions, then write `docs/aws-results.md` | A running AWS lab and k6 |
+| `bash scripts/aws-tag-check.sh` | Prove that the lab cannot destroy a server without its tag | A running AWS lab |
 | `make down` | Stop the fake cloud and delete the cluster | k3d, uv, make |
 | `make spike` | Kill and replace a k3d node 5 times, then write `docs/spike.md` | Docker, k3d, kubectl, make |
 
@@ -120,12 +150,6 @@ Every pull request runs three jobs on GitHub Actions, in [`ci.yml`](.github/work
 - **kill:** create the real k3d cluster, kill one server under traffic, and fail if a single request fails.
 
 A tag such as `v1.0.0` runs the same jobs, then publishes both images to `ghcr.io`. Every action is pinned to a commit SHA, and every downloaded tool to a checksum.
-
-## Commands (planned)
-
-| Command | What it does |
-| --- | --- |
-| `make aws-up` / `aws-status` / `aws-down` | Manage the AWS lab |
 
 ## Settings
 
@@ -162,11 +186,11 @@ These are calculated from Mumbai `t3.small` prices seen in December 2026 ($0.022
 | 2 On-Demand + 2 Spot | 0.0610 | 0.0896 | 31.9% |
 | 4 On-Demand | 0.0896 | 0.0896 | 0% |
 
-## AWS lab (planned)
+## AWS lab (never run)
 
-A short lab will repeat the test with real Spot interruptions, sent by AWS Fault Injection Service.
+This lab is written and checked without AWS, but it has never run there. It is meant to repeat the test with real Spot interruptions, sent by AWS Fault Injection Service. Terraform in `infra/` creates a network, one On-Demand server with k3s, a queue for the notices and the permissions. The autopilot then orders the 3 Spot servers itself. Only your own internet address can reach the lab. An account from the new AWS sign-up may not order Spot servers, on the free plan or the paid plan, until its owner activates advanced features. `make aws-up` checks this first and stops before it creates anything.
 
-> **This part costs money.** The estimate is about ₹140 for three hours. Left running for a month, it would cost about ₹7,500, so run `make aws-down` the same day and check that `make aws-status` prints nothing.
+> **This part costs money.** The estimate is about ₹140 for three hours. Left running for a month, it would cost about ₹7,500, so run `make aws-down` the same day and check that `make aws-status` prints nothing. As a safety net, each server deletes itself after 5 hours.
 
 ## Safety
 
@@ -181,6 +205,7 @@ A tool with a kill button must only be able to kill its own lab.
 ## Limits
 
 - **The On-Demand server is a single point of failure.** It holds the control plane and the front door. If it dies, the app goes down.
+- **Not proven on AWS.** Every result here comes from a laptop that simulates servers.
 - **Some servers vanish without notice.** AWS sends notices on a best effort basis. NineLives still replaces the server, but some requests will fail.
 - **Stateless apps only.** Databases and anything else that stores data on a Spot server are not protected.
 - **One app, one cluster, one region, one cloud.**
@@ -195,8 +220,8 @@ A tool with a kill button must only be able to kill its own lab.
 - [x] **Phase 5:** dashboard, kill button and Grafana (first full demo)
 - [x] **Phase 6:** CI/CD on GitHub Actions
 - [x] **Phase 7:** 100-kill experiment and results
-- [ ] **Phase 8:** real Spot interruptions on AWS
-- [ ] **Phase 9:** final README, runbook, version 1.0.0
+- [ ] **Phase 8:** real Spot interruptions on AWS. The code is written, but never run
+- [ ] **Phase 9:** final README, [runbook](docs/runbook.md), [changelog](CHANGELOG.md), version 1.0.0
 
 The full design, with the "done when" checks for each phase, is in the [specification](NineLives%20project%20specification%20%E2%80%93%20Specification.pdf).
 

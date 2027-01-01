@@ -26,9 +26,9 @@ K6_PORT = 6565
 THRESHOLDS_FAILED = 99  # k6's exit code when requests failed. That is a result, not an error.
 
 
-def connect_kube() -> Kube:
+def connect_kube(kubeconfig: Path = STATE_DIR / "kubeconfig") -> Kube:
     """Read the cluster's address and certificates from its own kubeconfig."""
-    command = ["kubectl", "--kubeconfig", str(STATE_DIR / "kubeconfig"), "config", "view"]
+    command = ["kubectl", "--kubeconfig", str(kubeconfig), "config", "view"]
     done = subprocess.run([*command, "--raw", "--output=json"], capture_output=True, text=True)
     if done.returncode != 0:
         raise CloudError(done.stderr.strip())
@@ -49,9 +49,9 @@ def connect_kube() -> Kube:
 
 
 class K6Traffic:
-    def __init__(self, seconds: int) -> None:
+    def __init__(self, seconds: int, url: str = "http://127.0.0.1:8080/") -> None:
         command = ["k6", "run", "--quiet", "--address", f"127.0.0.1:{K6_PORT}"]
-        command += ["-e", f"DURATION={seconds}s", "load/steady.js"]
+        command += ["-e", f"DURATION={seconds}s", "-e", f"URL={url}", "load/steady.js"]
         with LOG.open("w", encoding="utf-8") as out:
             self._process = subprocess.Popen(command, stdout=out, stderr=out)
         self._seconds = seconds
@@ -120,6 +120,12 @@ class RealLab:
         return K6Traffic(seconds)
 
 
+def check_no_traffic() -> None:
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", K6_PORT)) == 0:
+            raise CloudError("k6 is already running. Stop 'make demo' first.")
+
+
 def run_experiment(
     cloud: LocalCloud,
     switch: Callable[[LocalCloud, bool], str],
@@ -127,9 +133,7 @@ def run_experiment(
     sudden: int,
     seed: int,
 ) -> None:
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", K6_PORT)) == 0:
-            raise CloudError("k6 is already running. Stop 'make demo' first.")
+    check_no_traffic()
     if not cloud.spot_available():
         raise CloudError("Spot is off. Run 'ninelives market --spot on' first.")
     slots = schedule(runs, sudden, seed)

@@ -1,4 +1,4 @@
-.PHONY: check up demo down baseline spike
+.PHONY: check up demo down baseline spike aws-up aws-status aws-down
 
 # Format, lint, types and tests. Needs no cluster.
 check:
@@ -28,3 +28,15 @@ down:
 # Prove that a killed k3d node can be replaced. Needs Docker, k3d and kubectl.
 spike:
 	bash scripts/spike.sh
+
+# The lab on real AWS. It costs money until 'make aws-down'.
+# Needs Terraform, the AWS CLI signed in with 'aws login', kubectl, Helm and Docker.
+aws-up:
+	bash scripts/aws-up.sh
+
+# Everything of the lab that exists on AWS. Prints nothing if nothing is left.
+aws-status:
+	@bash scripts/aws-status.sh
+
+aws-down:
+	bash scripts/aws-down.sh
