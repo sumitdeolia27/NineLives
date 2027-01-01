@@ -89,8 +89,11 @@ class FakeCloud:
             self._notices.pop(server_id, None)
         log.info("destroyed %s", server_id)
 
-    def kill(self, server_id: str, notice: bool = True) -> Notice | None:
+    def kill(
+        self, server_id: str, notice: bool = True, notice_seconds: int | None = None
+    ) -> Notice | None:
         """Take a Spot server back: after a notice, or at once without one."""
+        seconds = self._settings.notice_seconds if notice_seconds is None else notice_seconds
         with self._lock:
             if self._find(server_id).pool is not Pool.SPOT:
                 raise NotAllowed(f"{server_id} is On-Demand. Only Spot servers can be killed")
@@ -101,10 +104,10 @@ class FakeCloud:
             if server_id in self._notices:
                 raise NotAllowed(f"{server_id} already has a notice")
             now = self._clock()
-            sent = Notice(server_id, now, now + self._settings.notice_seconds)
+            sent = Notice(server_id, now, now + seconds)
             self._notices[server_id] = sent
             self.kills += 1
-        log.info("notice for %s, %d seconds", server_id, self._settings.notice_seconds)
+        log.info("notice for %s, %d seconds", server_id, seconds)
         return sent
 
     def tick(self) -> None:

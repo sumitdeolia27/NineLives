@@ -52,9 +52,12 @@ class LocalCloud:
     def destroy_server(self, server_id: str) -> None:
         self._call("DELETE", f"/servers/{server_id}")
 
-    def kill(self, server_id: str, notice: bool = True) -> Notice | None:
+    def kill(
+        self, server_id: str, notice: bool = True, notice_seconds: int | None = None
+    ) -> Notice | None:
         """Only the fake cloud has this: play the part of AWS taking a server back."""
-        sent = self._call("POST", "/kill", {"server_id": server_id, "notice": notice})
+        order = {"server_id": server_id, "notice": notice, "notice_seconds": notice_seconds}
+        sent = self._call("POST", "/kill", order)
         return Notice(**sent) if sent else None
 
     def kills(self) -> int:

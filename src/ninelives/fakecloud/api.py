@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ninelives.clouds import CloudError, Notice, Pool, Server, SpotUnavailable
 from ninelives.fakecloud.cloud import FakeCloud, NotAllowed, UnknownServer
@@ -19,6 +19,7 @@ class Order(BaseModel):
 class Kill(BaseModel):
     server_id: str
     notice: bool = True
+    notice_seconds: int | None = Field(default=None, gt=0)  # Empty: as in ninelives.toml.
 
 
 class Market(BaseModel):
@@ -85,7 +86,7 @@ def create_app(cloud: FakeCloud, token: str, on_stop: Callable[[], None]) -> Fas
 
     @app.post("/kill")
     def kill(order: Kill) -> Notice | None:
-        return cloud.kill(order.server_id, order.notice)
+        return cloud.kill(order.server_id, order.notice, order.notice_seconds)
 
     @app.post("/stop")
     def stop() -> None:
