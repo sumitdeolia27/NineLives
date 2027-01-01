@@ -4,7 +4,7 @@
 
 NineLives keeps a web app online while the cheap AWS Spot servers under it are taken away.
 
-> **Status: Phases 0 to 6 of 9 are done.** The local cluster, the app, steady traffic, the fake cloud and the autopilot work, and so do the dashboard with its kill button, Prometheus and Grafana. Nothing reaches `main` until the checks on GitHub Actions pass. The 100-kill experiment is written but has not run yet, and the AWS lab does not exist. Everything marked "planned" does not work. See the [roadmap](#roadmap).
+> **Status: Phases 0 to 7 of 9 are done.** The local cluster, the app, steady traffic, the fake cloud and the autopilot work, and so do the dashboard with its kill button, Prometheus and Grafana. Nothing reaches `main` until the checks on GitHub Actions pass. The 100-kill experiment has run, with [results](#results). The AWS lab does not exist yet. Everything marked "planned" does not work. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -18,14 +18,18 @@ Karpenter and the AWS Node Termination Handler already do this job in production
 
 ## Results
 
-Not measured yet. This table will be filled from `docs/results.md`, which the experiment script generates.
+One Spot server is killed with 30 seconds of notice, 50 times without the autopilot and 50 times with it, on a laptop. The numbers come from [docs/results.md](docs/results.md), which the experiment script writes.
 
 | Measure | Autopilot off | Autopilot on |
 | --- | --- | --- |
-| Runs with at least one failed request, out of 50 | – | – |
-| Failed requests | – | – |
-| Drain time | – | – |
-| Recovery time | – | – |
+| Runs with at least one failed request | 50 of 50 | 0 of 50 |
+| Failed requests | 30,619 of 425,028 (7.20%) | 0 of 425,031 (0.00%) |
+| Drain time: median, worst | 32.3 s, 35.9 s | 8.1 s, 10.9 s |
+| Recovery time: median, worst | not within the run | 37.8 s, 46.3 s |
+
+0 of 50 is not the same as never: a true rate of up to about 6% is still possible.
+
+Without any notice, the autopilot cannot save every request. In 20 such kills, each run lost some: 648 of 140,007 requests (0.46%), and at most 42 in one run.
 
 ## Quick start
 
@@ -190,7 +194,7 @@ A tool with a kill button must only be able to kill its own lab.
 - [x] **Phase 4:** On-Demand fallback, return to Spot, savings
 - [x] **Phase 5:** dashboard, kill button and Grafana (first full demo)
 - [x] **Phase 6:** CI/CD on GitHub Actions
-- [ ] **Phase 7:** 100-kill experiment and results
+- [x] **Phase 7:** 100-kill experiment and results
 - [ ] **Phase 8:** real Spot interruptions on AWS
 - [ ] **Phase 9:** final README, runbook, version 1.0.0
 
