@@ -129,15 +129,15 @@ def _wait_until_steady(lab: Lab) -> bool:
     return False
 
 
-def do_run(lab: Lab, slot: Slot, seed: int) -> Run:
+def do_run(lab: Lab, slot: Slot, seed: int, notice_seconds: int = NOTICE_SECONDS) -> Run:
     run = Run(slot.number, slot.autopilot, slot.notice, seed, lab.now())
     try:
-        return _do_run(lab, slot, run)
+        return _do_run(lab, slot, run, notice_seconds if slot.notice else 0)
     except CloudError as error:  # One hiccup must not end a whole night of runs.
         return replace(run, problem=str(error))
 
 
-def _do_run(lab: Lab, slot: Slot, run: Run) -> Run:
+def _do_run(lab: Lab, slot: Slot, run: Run, notice_seconds: int) -> Run:
     if not reset(lab, slot.autopilot):
         return replace(run, problem="the lab did not settle")
     look = lab.look()
@@ -146,7 +146,6 @@ def _do_run(lab: Lab, slot: Slot, run: Run) -> Run:
     spot = sorted(server.id for server in look.servers if server.pool is Pool.SPOT)
     run = replace(run, started=lab.now(), server=spot[slot.victim])
 
-    notice_seconds = NOTICE_SECONDS if slot.notice else 0
     kills = lab.kills()
     traffic = lab.start_traffic(BEFORE_SECONDS + notice_seconds + AFTER_SECONDS)
     try:
@@ -193,13 +192,14 @@ def do_all(
     done: list[Run],
     save: Callable[[Run], None],
     most_bad_runs: int = 5,
+    notice_seconds: int = NOTICE_SECONDS,
 ) -> None:
     """Do every slot that has no valid run yet. A run that does not count is kept and repeated."""
     finished = {run.slot for run in done if run.valid}
     for slot in slots:
         bad = 0
         while slot.number not in finished:
-            run = do_run(lab, slot, seed)
+            run = do_run(lab, slot, seed, notice_seconds)
             save(run)
             if run.valid:
                 finished.add(slot.number)

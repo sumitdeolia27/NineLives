@@ -8,3 +8,4 @@ dist/
 .spike/
 .ninelives/
 node_modules/
+infra/.terraform/

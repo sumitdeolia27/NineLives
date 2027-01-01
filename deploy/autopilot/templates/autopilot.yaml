@@ -25,24 +25,39 @@ spec:
       serviceAccountName: autopilot
       nodeSelector: {pool: on-demand}
       terminationGracePeriodSeconds: 10
+      {{- if .Values.aws.queue }}
+      # Only the server itself can reach its AWS role, so the autopilot shares its network.
+      hostNetwork: true
+      dnsPolicy: Default
+      {{- else }}
       # No DNS lookup: the DNS server may sit on the very server that is dying.
       hostAliases:
         - ip: {{ required "cloudIP is needed" .Values.cloudIP | quote }}
           hostnames: [cloud.local]
+      {{- end }}
       containers:
         - name: autopilot
           image: {{ .Values.image }}
           env:
             - {name: APP_NAMESPACE, value: {{ .Values.appNamespace }}}
+            {{- if .Values.aws.queue }}
+            - {name: NINELIVES_CLOUD, value: aws}
+            - {name: NINELIVES_AWS_QUEUE, value: {{ .Values.aws.queue | quote }}}
+            - {name: NINELIVES_AWS_TEMPLATE, value: {{ .Values.aws.template | quote }}}
+            - {name: AWS_DEFAULT_REGION, value: {{ .Values.aws.region | quote }}}
+            {{- else }}
             - {name: NINELIVES_CLOUD_URL, value: "http://cloud.local:8090"}
             - {name: NINELIVES_TOKEN_FILE, value: /etc/ninelives-token/token}
+            {{- end }}
             - {name: NINELIVES_DB, value: /var/lib/ninelives/ninelives.db}
             - {name: NINELIVES_SETTINGS_FILE, value: /etc/ninelives/ninelives.toml}
           ports: [{name: metrics, containerPort: 9000}]
           volumeMounts:
             - {name: data, mountPath: /var/lib/ninelives}
             - {name: settings, mountPath: /etc/ninelives, readOnly: true}
+            {{- if not .Values.aws.queue }}
             - {name: token, mountPath: /etc/ninelives-token, readOnly: true}
+            {{- end }}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {memory: 192Mi}
@@ -54,8 +69,10 @@ spec:
       volumes:
         - name: settings
           configMap: {name: autopilot}
+        {{- if not .Values.aws.queue }}
         - name: token
           secret: {secretName: cloud-token}
+        {{- end }}
   # The records survive a restart. They live on the On-Demand server.
   volumeClaimTemplates:
     - metadata: {name: data}

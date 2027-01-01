@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install tools for GitHub Actions on Linux: scripts/ci-tools.sh k3d k6 helm trivy
+# Install tools for GitHub Actions on Linux: scripts/ci-tools.sh k3d k6 helm trivy terraform
 # Every download is checked against the checksum written here.
 set -euo pipefail
 
@@ -33,6 +33,11 @@ for tool in "$@"; do
       fetch https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
         c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
       tar -xzf download -C "$BIN" trivy
+      ;;
+    terraform)
+      fetch https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip \
+        c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
+      unzip -q -o download terraform -d "$BIN"
       ;;
     *)
       echo "Unknown tool: $tool" >&2
