@@ -42,12 +42,14 @@ This deletes the cluster, with its history and cost numbers. The results in `doc
 
 ## The AWS lab
 
-It has never run on real AWS. Every minute it exists costs money.
+It has run only once, [without Spot](aws-check.md). Every minute it exists costs money.
 
 1. `aws login`, and set a budget alert in the AWS console.
 2. `make aws-up`. It stops before it creates anything if the account may not order Spot servers.
 3. `make aws-down` the same day, even if something failed halfway.
 4. `make aws-status` must print nothing. An error is not the same as nothing: run it again until it works.
+
+If the lab stops answering, your internet address may have changed, which is common on mobile internet. Only the address that created the lab may enter. Run `make aws-down` and create the lab again. `make aws-down` itself works from any address.
 
 If `make aws-down` fails, run it again. If it still fails, open the EC2 console in Mumbai (`ap-south-1`) and terminate every server tagged `project=ninelives` first, because servers cost the most. Then delete the rest that `make aws-status` lists.
 

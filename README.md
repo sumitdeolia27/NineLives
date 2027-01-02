@@ -16,7 +16,7 @@ make down    # delete it all
 
 It costs ₹0 and needs no AWS account. First install [what it needs](#quick-start).
 
-> **Status: version 1.0.0 is complete on a laptop.** The AWS lab is written but has **never run on real AWS**, because the account used for this project may not order Spot servers. See the [limits](#limits) and the [changelog](CHANGELOG.md).
+> **Status: version 1.0.0 is complete on a laptop.** It also passed [a short check on real AWS](docs/aws-check.md) with On-Demand servers, but it has **never met a real Spot interruption**, because the account used for this project may not order Spot servers. See the [limits](#limits) and the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -125,7 +125,7 @@ The same autopilot code runs on the laptop and on AWS. Only the cloud behind it 
 | `uv run ninelives experiment --runs 50` | Run [the experiment](#the-experiment) for about 6 hours, then write `docs/results.md` | k6 and a running cluster |
 | `make baseline` | Measure one kill without the autopilot, then write `docs/baseline.md` | k6 and a fresh `make up` |
 | `bash scripts/kill-check.sh` | Kill one server with the autopilot on, and fail if a single request fails | k6 and a running cluster |
-| `make aws-up` / `aws-status` / `aws-down` | Create, list and delete [the AWS lab](#aws-lab-never-run) | Terraform, the AWS CLI after `aws login`, and money |
+| `make aws-up` / `aws-status` / `aws-down` | Create, list and delete [the AWS lab](#aws-lab-not-run-with-spot-yet) | Terraform, the AWS CLI after `aws login`, and money |
 | `uv run ninelives aws-experiment --runs 5` | Send 5 real Spot interruptions, then write `docs/aws-results.md` | A running AWS lab and k6 |
 | `bash scripts/aws-tag-check.sh` | Prove that the lab cannot destroy a server without its tag | A running AWS lab |
 | `make down` | Stop the fake cloud and delete the cluster | k3d, uv, make |
@@ -186,9 +186,9 @@ These are calculated from Mumbai `t3.small` prices seen in December 2026 ($0.022
 | 2 On-Demand + 2 Spot | 0.0610 | 0.0896 | 31.9% |
 | 4 On-Demand | 0.0896 | 0.0896 | 0% |
 
-## AWS lab (never run)
+## AWS lab (not run with Spot yet)
 
-This lab is written and checked without AWS, but it has never run there. It is meant to repeat the test with real Spot interruptions, sent by AWS Fault Injection Service. Terraform in `infra/` creates a network, one On-Demand server with k3s, a queue for the notices and the permissions. The autopilot then orders the 3 Spot servers itself. Only your own internet address can reach the lab. An account from the new AWS sign-up may not order Spot servers, on the free plan or the paid plan, until its owner activates advanced features. `make aws-up` checks this first and stops before it creates anything.
+This lab is meant to repeat the test with real Spot interruptions. That has not happened yet. Its parts have worked on real AWS once, with On-Demand servers and hand-made notices: 2 kills with a notice failed 0 requests, and 1 without failed 19 of 12,001. See [the check](docs/aws-check.md). The interruptions are to be sent by AWS Fault Injection Service. Terraform in `infra/` creates a network, one On-Demand server with k3s, a queue for the notices and the permissions. The autopilot then orders the 3 Spot servers itself. Only your own internet address can reach the lab. An account from the new AWS sign-up may not order Spot servers, on the free plan or the paid plan, until its owner activates advanced features. `make aws-up` checks this first and stops before it creates anything.
 
 > **This part costs money.** The estimate is about ₹140 for three hours. Left running for a month, it would cost about ₹7,500, so run `make aws-down` the same day and check that `make aws-status` prints nothing. As a safety net, each server deletes itself after 5 hours.
 
@@ -205,7 +205,7 @@ A tool with a kill button must only be able to kill its own lab.
 ## Limits
 
 - **The On-Demand server is a single point of failure.** It holds the control plane and the front door. If it dies, the app goes down.
-- **Not proven on AWS.** Every result here comes from a laptop that simulates servers.
+- **Not proven with real Spot servers.** The results table comes from a laptop that simulates servers. On AWS there was only a short check without Spot.
 - **Some servers vanish without notice.** AWS sends notices on a best effort basis. NineLives still replaces the server, but some requests will fail.
 - **Stateless apps only.** Databases and anything else that stores data on a Spot server are not protected.
 - **One app, one cluster, one region, one cloud.**
@@ -220,7 +220,7 @@ A tool with a kill button must only be able to kill its own lab.
 - [x] **Phase 5:** dashboard, kill button and Grafana (first full demo)
 - [x] **Phase 6:** CI/CD on GitHub Actions
 - [x] **Phase 7:** 100-kill experiment and results
-- [ ] **Phase 8:** real Spot interruptions on AWS. The code is written, but never run
+- [ ] **Phase 8:** real Spot interruptions on AWS. Only checked with On-Demand servers so far
 - [ ] **Phase 9:** final README, [runbook](docs/runbook.md), [changelog](CHANGELOG.md), version 1.0.0
 
 The full design, with the "done when" checks for each phase, is in the [specification](NineLives%20project%20specification%20%E2%80%93%20Specification.pdf).

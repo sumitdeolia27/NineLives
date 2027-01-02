@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A short check on real AWS with On-Demand servers. See [what it showed](docs/aws-check.md). Real Spot interruptions are still to do.
+
 ## 1.0.0 (2027-01-01)
 
 The first version. It is complete on a laptop. The AWS part is written but has never run on real AWS.
